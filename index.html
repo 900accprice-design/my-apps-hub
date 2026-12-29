@@ -34,11 +34,12 @@
       border: 1px solid var(--gold); color: var(--gold);
     }
     .controls { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
-    input, select, textarea {
+    input, select, textarea, label.file-box {
       width: 100%; padding: 10px 12px; border-radius: 10px;
       border: 1px solid rgba(212, 175, 55, 0.35);
       background: #101014; color: var(--text); font-size: 0.95rem;
     }
+    label.file-box { display: block; cursor: pointer; color: var(--gold); text-align: center; }
     .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
     .cat-btn {
       border: 1px solid rgba(212, 175, 55, 0.35);
@@ -49,13 +50,19 @@
     main { padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
     .card {
       background: var(--card); border: 1px solid rgba(212, 175, 55, 0.25);
-      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .card-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+    .card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .card-head { display: flex; align-items: center; gap: 12px; }
+    .app-img {
+      width: 58px; height: 58px; border-radius: 12px; object-fit: cover;
+      border: 1px solid rgba(212, 175, 55, 0.45); background: #0b0b0d; flex-shrink: 0;
+    }
     .card h3 { margin: 0; font-size: 1.05rem; color: var(--gold); }
     .meta { font-size: 0.8rem; color: var(--muted); }
     .desc { margin: 0; font-size: 0.9rem; color: var(--text); line-height: 1.4; }
-    .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
     .btn {
       flex: 1; text-align: center; text-decoration: none;
       background: var(--gold); color: #0b0b0d; font-weight: 700;
@@ -74,14 +81,16 @@
       box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: none;
     }
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 30;
     }
     .modal {
       width: 100%; max-width: 420px; background: var(--card);
       border: 1px solid var(--gold); border-radius: 14px; padding: 16px;
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 10px; max-height: 92vh; overflow-y: auto;
     }
+    .preview-wrap { display: none; align-items: center; gap: 10px; }
+    .preview-img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--gold); }
     .status { text-align: center; color: var(--muted); grid-column: 1 / -1; padding: 24px; }
   </style>
 </head>
@@ -107,6 +116,14 @@
     <div class="modal">
       <h3 style="margin:0;color:var(--gold);">Add New App</h3>
       <input id="appName" placeholder="App / Game Name" />
+      <label class="file-box" for="appPhoto">
+        Select App Photo / Logo
+        <input id="appPhoto" type="file" accept="image/*" style="display:none;" />
+      </label>
+      <div class="preview-wrap" id="previewWrap">
+        <img id="previewImg" class="preview-img" alt="Preview" />
+        <span class="meta" id="previewText">Photo ready</span>
+      </div>
       <select id="appCat">
         <option value="Games">Games</option>
         <option value="Apps">Apps</option>
@@ -114,8 +131,8 @@
         <option value="Editing">Editing</option>
       </select>
       <input id="appVersion" placeholder="Version (e.g. v1.0)" />
-      <input id="appUrl" placeholder="Download Link (https://...)" />
-      <textarea id="appDesc" rows="2" placeholder="Short description"></textarea>
+      <input id="appUrl" placeholder="MediaFire Download Link (https://...)" />
+      <textarea id="appDesc" rows="2" placeholder="Short description (optional)"></textarea>
       <div style="display:flex;gap:8px;">
         <button class="btn" id="saveAppBtn">Save Live</button>
         <button class="btn-del" id="closeModalBtn">Cancel</button>
@@ -127,11 +144,13 @@
     const DB_URL = "https://murshid-gaming-default-rtdb.firebaseio.com/apps.json";
     const ADMIN_PIN = "7860";
     const CATEGORIES = ["All", "Games", "Apps", "Tools", "Editing"];
+    const DEFAULT_ICON = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="24" fill="#1b1608"/><text x="60" y="76" font-size="52" text-anchor="middle" fill="#d4af37" font-family="Arial">MG</text></svg>');
 
     const params = new URLSearchParams(location.search);
     let isAdmin = false;
     let activeCat = "All";
     let apps = [];
+    let photoData = "";
 
     const appListEl = document.getElementById("appList");
     const catBarEl = document.getElementById("catBar");
@@ -139,6 +158,9 @@
     const fabAddEl = document.getElementById("fabAdd");
     const modalBgEl = document.getElementById("modalBg");
     const modeBadgeEl = document.getElementById("modeBadge");
+    const photoInputEl = document.getElementById("appPhoto");
+    const previewWrapEl = document.getElementById("previewWrap");
+    const previewImgEl = document.getElementById("previewImg");
 
     function initAdmin() {
       if (params.get("admin") === "1") {
@@ -181,19 +203,28 @@
 
       appListEl.innerHTML = "";
       filtered.forEach(item => {
+        const safeUrl = escapeAttr(item.url || "#");
+        const safeIcon = isSafeImage(item.icon) ? item.icon : DEFAULT_ICON;
         const card = document.createElement("div");
         card.className = "card";
         card.innerHTML = `
-          <div class="card-top">
-            <h3>${escapeHtml(item.name || "Untitled")}</h3>
-            <span class="meta">${escapeHtml(item.category || "Apps")} • ${escapeHtml(item.version || "")}</span>
+          <div class="card-head">
+            <img class="app-img" src="${safeIcon}" alt="${escapeHtml(item.name || "App")}" />
+            <div>
+              <h3>${escapeHtml(item.name || "Untitled")}</h3>
+              <span class="meta">${escapeHtml(item.category || "Apps")} • ${escapeHtml(item.version || "")}</span>
+            </div>
           </div>
-          <p class="desc">${escapeHtml(item.desc || "")}</p>
+          ${item.desc ? `<p class="desc">${escapeHtml(item.desc)}</p>` : ""}
           <div class="actions">
-            <a class="btn" href="${escapeAttr(item.url || "#")}" target="_blank" rel="noopener">Download</a>
+            <a class="btn" href="${safeUrl}" target="_blank" rel="noopener">Open MediaFire</a>
             ${isAdmin ? `<button class="btn-del" data-id="${escapeAttr(item.id)}">Delete</button>` : ""}
           </div>
         `;
+        card.onclick = (e) => {
+          if (e.target.closest("button") || e.target.closest("a")) return;
+          if (safeUrl !== "#") window.open(safeUrl, "_blank", "noopener");
+        };
         if (isAdmin) {
           card.querySelector(".btn-del").onclick = () => deleteApp(item.id);
         }
@@ -201,15 +232,46 @@
       });
     }
 
+    function compressPhoto(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 160;
+            const canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            const scale = Math.max(size / img.width, size / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            const x = (size - w) / 2;
+            const y = (size - h) / 2;
+            ctx.drawImage(img, x, y, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.65));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    photoInputEl.onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      photoData = await compressPhoto(file);
+      previewImgEl.src = photoData;
+      previewWrapEl.style.display = "flex";
+    };
+
     async function fetchApps() {
       try {
         const res = await fetch(DB_URL + "?t=" + Date.now());
         const data = await res.json();
-        if (!data) {
-          apps = [];
-        } else {
-          apps = Object.entries(data).map(([id, val]) => ({ id, ...val })).reverse();
-        }
+        apps = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })).reverse() : [];
         renderApps();
       } catch (e) {
         appListEl.innerHTML = '<div class="status">Database load error. Check Firebase Rules.</div>';
@@ -224,14 +286,14 @@
       const desc = document.getElementById("appDesc").value.trim();
 
       if (!name || !url) {
-        alert("Name aur Download Link lazmi daalo.");
+        alert("App Name aur MediaFire Link lazmi daalo.");
         return;
       }
 
       const res = await fetch(DB_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, category, version, url, desc, createdAt: Date.now() })
+        body: JSON.stringify({ name, category, version, url, desc, icon: photoData, createdAt: Date.now() })
       });
 
       if (res.ok) {
@@ -240,6 +302,9 @@
         document.getElementById("appVersion").value = "";
         document.getElementById("appUrl").value = "";
         document.getElementById("appDesc").value = "";
+        photoInputEl.value = "";
+        photoData = "";
+        previewWrapEl.style.display = "none";
         await fetchApps();
       } else {
         alert("Save nahi ho saka.");
@@ -260,6 +325,9 @@
       const clean = String(s).trim();
       if (/^https?:\/\//i.test(clean)) return escapeHtml(clean);
       return "#";
+    }
+    function isSafeImage(s) {
+      return typeof s === "string" && (/^https?:\/\//i.test(s) || /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(s));
     }
 
     fabAddEl.onclick = () => { modalBgEl.style.display = "flex"; };
