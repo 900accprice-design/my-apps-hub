@@ -1,1 +1,276 @@
-https://murshid-gaming-default-rtdb.firebaseio.com/apps.json](https://murshid-gaming-default-rtdb.firebaseio.com/apps.json
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Murshid Gaming — App Hub</title>
+  <style>
+    :root {
+      --bg: #0b0b0d;
+      --card: #151519;
+      --gold: #d4af37;
+      --text: #f5f3ea;
+      --muted: #a6a192;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #1d180a, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 90px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 11, 13, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+      padding: 14px 16px;
+    }
+    .brand { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    h1 { margin: 0; font-size: 1.25rem; color: var(--gold); }
+    .badge {
+      font-size: 0.75rem; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--gold); color: var(--gold);
+    }
+    .controls { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: #101014; color: var(--text); font-size: 0.95rem;
+    }
+    .cats { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .cat-btn {
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: var(--card); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .cat-btn.active { background: var(--gold); color: #0b0b0d; font-weight: 700; }
+    main { padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid rgba(212, 175, 55, 0.25);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+    .card h3 { margin: 0; font-size: 1.05rem; color: var(--gold); }
+    .meta { font-size: 0.8rem; color: var(--muted); }
+    .desc { margin: 0; font-size: 0.9rem; color: var(--text); line-height: 1.4; }
+    .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .btn {
+      flex: 1; text-align: center; text-decoration: none;
+      background: var(--gold); color: #0b0b0d; font-weight: 700;
+      padding: 9px 12px; border-radius: 10px; border: none; cursor: pointer;
+    }
+    .btn-del {
+      background: rgba(217, 83, 79, 0.18); color: #ff8b87;
+      border: 1px solid rgba(217, 83, 79, 0.45);
+      padding: 9px 12px; border-radius: 10px; cursor: pointer;
+    }
+    .fab {
+      position: fixed; right: 18px; bottom: 18px; z-index: 20;
+      width: 58px; height: 58px; border-radius: 50%;
+      background: var(--gold); color: #0b0b0d; border: none;
+      font-size: 2rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: none;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 30;
+    }
+    .modal {
+      width: 100%; max-width: 420px; background: var(--card);
+      border: 1px solid var(--gold); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .status { text-align: center; color: var(--muted); grid-column: 1 / -1; padding: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Murshid Gaming</h1>
+      <span class="badge" id="modeBadge">Customer</span>
+    </div>
+    <div class="controls">
+      <input id="searchInput" type="search" placeholder="Search games, apps, tools..." />
+      <div class="cats" id="catBar"></div>
+    </div>
+  </header>
+
+  <main id="appList">
+    <div class="status">Loading live apps...</div>
+  </main>
+
+  <button class="fab" id="fabAdd" title="Add App">+</button>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal">
+      <h3 style="margin:0;color:var(--gold);">Add New App</h3>
+      <input id="appName" placeholder="App / Game Name" />
+      <select id="appCat">
+        <option value="Games">Games</option>
+        <option value="Apps">Apps</option>
+        <option value="Tools">Tools</option>
+        <option value="Editing">Editing</option>
+      </select>
+      <input id="appVersion" placeholder="Version (e.g. v1.0)" />
+      <input id="appUrl" placeholder="Download Link (https://...)" />
+      <textarea id="appDesc" rows="2" placeholder="Short description"></textarea>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="saveAppBtn">Save Live</button>
+        <button class="btn-del" id="closeModalBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://murshid-gaming-default-rtdb.firebaseio.com/apps.json";
+    const ADMIN_PIN = "7860";
+    const CATEGORIES = ["All", "Games", "Apps", "Tools", "Editing"];
+
+    const params = new URLSearchParams(location.search);
+    let isAdmin = false;
+    let activeCat = "All";
+    let apps = [];
+
+    const appListEl = document.getElementById("appList");
+    const catBarEl = document.getElementById("catBar");
+    const searchEl = document.getElementById("searchInput");
+    const fabAddEl = document.getElementById("fabAdd");
+    const modalBgEl = document.getElementById("modalBg");
+    const modeBadgeEl = document.getElementById("modeBadge");
+
+    function initAdmin() {
+      if (params.get("admin") === "1") {
+        const pin = prompt("Enter Admin PIN:");
+        if (pin === ADMIN_PIN) {
+          isAdmin = true;
+          modeBadgeEl.textContent = "Admin";
+          fabAddEl.style.display = "block";
+        } else {
+          alert("Wrong PIN. Customer view opened.");
+        }
+      }
+    }
+
+    function renderCats() {
+      catBarEl.innerHTML = "";
+      CATEGORIES.forEach(cat => {
+        const b = document.createElement("button");
+        b.className = "cat-btn" + (cat === activeCat ? " active" : "");
+        b.textContent = cat;
+        b.onclick = () => { activeCat = cat; renderCats(); renderApps(); };
+        catBarEl.appendChild(b);
+      });
+    }
+
+    function renderApps() {
+      const q = searchEl.value.trim().toLowerCase();
+      const filtered = apps.filter(item => {
+        const matchCat = activeCat === "All" || item.category === activeCat;
+        const matchQ = !q ||
+          (item.name || "").toLowerCase().includes(q) ||
+          (item.desc || "").toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (!filtered.length) {
+        appListEl.innerHTML = '<div class="status">No apps found.</div>';
+        return;
+      }
+
+      appListEl.innerHTML = "";
+      filtered.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-top">
+            <h3>${escapeHtml(item.name || "Untitled")}</h3>
+            <span class="meta">${escapeHtml(item.category || "Apps")} • ${escapeHtml(item.version || "")}</span>
+          </div>
+          <p class="desc">${escapeHtml(item.desc || "")}</p>
+          <div class="actions">
+            <a class="btn" href="${escapeAttr(item.url || "#")}" target="_blank" rel="noopener">Download</a>
+            ${isAdmin ? `<button class="btn-del" data-id="${escapeAttr(item.id)}">Delete</button>` : ""}
+          </div>
+        `;
+        if (isAdmin) {
+          card.querySelector(".btn-del").onclick = () => deleteApp(item.id);
+        }
+        appListEl.appendChild(card);
+      });
+    }
+
+    async function fetchApps() {
+      try {
+        const res = await fetch(DB_URL + "?t=" + Date.now());
+        const data = await res.json();
+        if (!data) {
+          apps = [];
+        } else {
+          apps = Object.entries(data).map(([id, val]) => ({ id, ...val })).reverse();
+        }
+        renderApps();
+      } catch (e) {
+        appListEl.innerHTML = '<div class="status">Database load error. Check Firebase Rules.</div>';
+      }
+    }
+
+    async function addApp() {
+      const name = document.getElementById("appName").value.trim();
+      const category = document.getElementById("appCat").value;
+      const version = document.getElementById("appVersion").value.trim() || "v1.0";
+      const url = document.getElementById("appUrl").value.trim();
+      const desc = document.getElementById("appDesc").value.trim();
+
+      if (!name || !url) {
+        alert("Name aur Download Link lazmi daalo.");
+        return;
+      }
+
+      const res = await fetch(DB_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, category, version, url, desc, createdAt: Date.now() })
+      });
+
+      if (res.ok) {
+        modalBgEl.style.display = "none";
+        document.getElementById("appName").value = "";
+        document.getElementById("appVersion").value = "";
+        document.getElementById("appUrl").value = "";
+        document.getElementById("appDesc").value = "";
+        await fetchApps();
+      } else {
+        alert("Save nahi ho saka.");
+      }
+    }
+
+    async function deleteApp(id) {
+      if (!confirm("Yeh app delete karni hai?")) return;
+      const base = DB_URL.replace("/apps.json", `/apps/${id}.json`);
+      const res = await fetch(base, { method: "DELETE" });
+      if (res.ok) await fetchApps();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+    function escapeAttr(s) {
+      const clean = String(s).trim();
+      if (/^https?:\/\//i.test(clean)) return escapeHtml(clean);
+      return "#";
+    }
+
+    fabAddEl.onclick = () => { modalBgEl.style.display = "flex"; };
+    document.getElementById("closeModalBtn").onclick = () => { modalBgEl.style.display = "none"; };
+    document.getElementById("saveAppBtn").onclick = addApp;
+    searchEl.oninput = renderApps;
+
+    initAdmin();
+    renderCats();
+    fetchApps();
+    setInterval(fetchApps, 15000);
+  </script>
+</body>
+</html>
